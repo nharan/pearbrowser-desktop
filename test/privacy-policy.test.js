@@ -65,10 +65,11 @@ test('fingerprint farbling script is pure JS and origin-seeded', () => {
 test('normalizePrivacySettings fills defaults', () => {
   const p = normalizePrivacySettings({})
   assert.equal(p.httpsOnly, DEFAULT_PRIVACY.httpsOnly)
-  assert.equal(p.clearnetMode, 'proxy')
+  assert.equal(p.clearnetMode, 'direct')
   assert.equal(p.historyEnabled, false)
   assert.equal(p.searchIndexEnabled, false)
   assert.equal(p.telemetryEnabled, false)
   assert.equal(normalizePrivacySettings({ clearnetMode: 'direct' }).clearnetMode, 'direct')
+  assert.equal(normalizePrivacySettings({ clearnetMode: 'proxy' }).clearnetMode, 'proxy')
   assert.equal(normalizePrivacySettings({ telemetryEnabled: true }).telemetryEnabled, false)
 })

@@ -47,7 +47,13 @@ const DEFAULT_PRIVACY = Object.freeze({
   blockThirdPartyCookies: true,
   fingerprintFarbling: true,
   referrerPolicy: 'strict-origin-when-cross-origin',
-  clearnetMode: 'proxy',
+  // 'direct' renders clearnet tabs in a webview with Content Shield enforced
+  // on the session (electron/clearnet-shields.cjs). 'proxy' routes them through
+  // the backend's rewriting proxy, which additionally applies fingerprint
+  // farbling and referrer policy, but cannot render sites that send
+  // X-Frame-Options or that load their content over XHR after page load —
+  // which today is most of the web, including both major search engines.
+  clearnetMode: 'direct',
   historyEnabled: false,
   searchIndexEnabled: false,
   telemetryEnabled: false,

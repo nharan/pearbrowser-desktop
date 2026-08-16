@@ -8,12 +8,14 @@ const { pathToFileURL } = require('node:url')
 const PearRuntime = require('pear-runtime')
 const pkg = require('../package.json')
 const { PearAppLauncher, normalizePearInstallLink } = require('./pear-app-launcher.cjs')
+const { ClearnetShields } = require('./clearnet-shields.cjs')
 
 const sessionToken = crypto.randomBytes(32).toString('hex')
 const appName = pkg.productName || pkg.name
 let workerPipe = null
 let pearRuntime = null
 let pearAppLauncher = null
+let clearnetShields = null
 let quitting = false
 
 function requireTrustedRenderer (event) {
@@ -141,8 +143,27 @@ async function createWindow () {
       preload: path.join(__dirname, 'preload.cjs'),
       sandbox: true,
       nodeIntegration: false,
-      contextIsolation: true
+      contextIsolation: true,
+      // Clearnet tabs in direct mode render as <webview>. An iframe cannot
+      // show most of the modern web from this shell: publishers send
+      // X-Frame-Options/frame-ancestors that block cross-origin framing, and
+      // single-page apps fetch their results at runtime, which the rewriting
+      // proxy cannot follow. Webviews get their own WebContents, so those
+      // pages load exactly as they would in any browser. Shields are
+      // re-applied per session in clearnet-shields.cjs.
+      webviewTag: true
     }
+  })
+
+  // The shell is the only document allowed to embed webviews, and it may not
+  // hand them a preload or Node access.
+  window.webContents.on('will-attach-webview', (event, webPreferences, params) => {
+    delete webPreferences.preload
+    webPreferences.nodeIntegration = false
+    webPreferences.contextIsolation = true
+    webPreferences.sandbox = true
+    const src = String(params.src || '')
+    if (!/^https?:\/\//i.test(src)) event.preventDefault()
   })
 
   await window.loadFile(path.join(__dirname, '..', 'index.html'))
@@ -152,7 +173,16 @@ const singleInstance = app.requestSingleInstanceLock()
 if (!singleInstance) {
   app.quit()
 } else {
+  // Direct-mode clearnet tabs bypass the backend's filtering proxy, so the
+  // same ContentShield ruleset is enforced on each webview session here.
+  app.on('web-contents-created', (_event, contents) => {
+    if (contents.getType() !== 'webview' || !clearnetShields) return
+    clearnetShields.attachSession(contents.session)
+    clearnetShields.attachCosmetics(contents)
+  })
+
   app.whenReady().then(async () => {
+    clearnetShields = new ClearnetShields({})
     pearAppLauncher = new PearAppLauncher({
       dataFile: path.join(app.getPath('userData'), 'pear-v3-apps.json'),
       shell
