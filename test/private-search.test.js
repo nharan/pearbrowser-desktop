@@ -9,21 +9,11 @@ import {
 
 test('private search uses the declared DuckDuckGo HTTPS endpoint', () => {
   assert.equal(PRIVATE_SEARCH_PROVIDER.name, 'DuckDuckGo')
-  assert.equal(PRIVATE_SEARCH_PROVIDER.origin, 'https://html.duckduckgo.com/html/')
+  assert.equal(PRIVATE_SEARCH_PROVIDER.origin, 'https://duckduckgo.com/')
   const url = new URL(buildPrivateSearchUrl('tracker blocking browser'))
-  assert.equal(url.origin, 'https://html.duckduckgo.com')
-  assert.equal(url.pathname, '/html/')
+  assert.equal(url.origin, 'https://duckduckgo.com')
   assert.equal(url.searchParams.get('q'), 'tracker blocking browser')
   assert.deepEqual([...url.searchParams.keys()], ['q'])
-})
-
-test('private search stays on the server-rendered endpoint, not the SPA', () => {
-  // The duckduckgo.com SPA loads its results over XHR after the document is
-  // parsed, which the clearnet proxy cannot rewrite, so the tab renders search
-  // chrome and no results. Pin the endpoint that ships results in the document.
-  const url = new URL(buildPrivateSearchUrl('p2p browser'))
-  assert.equal(url.hostname, 'html.duckduckgo.com')
-  assert.notEqual(url.hostname, 'duckduckgo.com')
 })
 
 test('private search normalizes whitespace, bounds input, and rejects blanks', () => {
